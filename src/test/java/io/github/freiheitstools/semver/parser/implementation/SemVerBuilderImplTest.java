@@ -16,6 +16,19 @@ import org.junit.jupiter.params.provider.CsvSource;
 class SemVerBuilderImplTest {
     InternalSemanticVersionParser parser = new InternalSemanticVersionParser();
 
+    @CsvFileSource(
+            resources = "/dataset/builder/start-with-values-for-core-elements.csv",
+            useHeadersInDisplayName = true)
+    @ParameterizedTest
+    void builderCanCreateAValidSemanticVersionFromGivenValuesForCoreElements(
+            int givenMajorVersion, int givenMinorVersion, int givenPatchVersion, String expectedResult) {
+        SemVer result = new SemVerBuilderImpl()
+                .startFrom(givenMajorVersion, givenMinorVersion, givenPatchVersion)
+                .build();
+
+        assertThat(result).hasToString(expectedResult);
+    }
+
     @CsvFileSource(resources = "/dataset/builder/start-with-semver-and-manipulate.csv", useHeadersInDisplayName = true)
     @ParameterizedTest
     void builderCanManipulateGivenSemanticVersionProperly(
@@ -67,17 +80,27 @@ class SemVerBuilderImplTest {
                 .hasNoCause();
     }
 
-    @CsvFileSource(
-            resources = "/dataset/builder/start-with-values-for-core-elements.csv",
-            useHeadersInDisplayName = true)
     @ParameterizedTest
-    void builderCanCreateAValidSemanticVersionFromGivenValuesForCoreElements(
-            int givenMajorVersion, int givenMinorVersion, int givenPatchVersion, String expectedResult) {
-        SemVer result = new SemVerBuilderImpl()
-                .startFrom(givenMajorVersion, givenMinorVersion, givenPatchVersion)
-                .build();
+    @CsvSource("""
+			PATCH_VERSION
+			MINOR_VERSION
+			MAJOR_VERSION
+			""")
+    void builderRefusesInvalidSemanticVersionWithNegativeValueForCoreNumbers(SemanticVersionNumberElement element) {
+        // -- Given
+        SemVer givenStartingSemVer = parser.parse("1.2.3");
+        SemVerBuilder classUnderTest = new SemVerBuilderImpl().startFrom(givenStartingSemVer);
 
-        assertThat(result).hasToString(expectedResult);
+        // -- Then
+        assertThatThrownBy(() -> {
+                    switch (element) {
+                        case PATCH_VERSION -> classUnderTest.setPatch(-1);
+                        case MINOR_VERSION -> classUnderTest.setMinor(-1);
+                        case MAJOR_VERSION -> classUnderTest.setMajor(-1);
+                    }
+                })
+                .isInstanceOf(InvalidSemanticVersionException.class)
+                .hasNoCause();
     }
 
     @Test
@@ -112,28 +135,5 @@ class SemVerBuilderImplTest {
 				1.2.3-? would not represent a valid semantic version, \
 				as the PRERELEASE_VERSION part is not valid\
 				""");
-    }
-
-    @ParameterizedTest
-    @CsvSource("""
-			PATCH_VERSION
-			MINOR_VERSION
-			MAJOR_VERSION
-			""")
-    void builderRefusesInvalidSemanticVersionWithNegativeValueForCoreNumbers(SemanticVersionNumberElement element) {
-        // -- Given
-        SemVer givenStartingSemVer = parser.parse("1.2.3");
-        SemVerBuilder classUnderTest = new SemVerBuilderImpl().startFrom(givenStartingSemVer);
-
-        // -- Then
-        assertThatThrownBy(() -> {
-                    switch (element) {
-                        case PATCH_VERSION -> classUnderTest.setPatch(-1);
-                        case MINOR_VERSION -> classUnderTest.setMinor(-1);
-                        case MAJOR_VERSION -> classUnderTest.setMajor(-1);
-                    }
-                })
-                .isInstanceOf(InvalidSemanticVersionException.class)
-                .hasNoCause();
     }
 }
